@@ -1,0 +1,458 @@
+import React, { useEffect, useState, useRef } from 'react';
+import { Download, Check, X, Eye, Search, Lock, Upload, LogOut, ToggleLeft, ToggleRight } from 'lucide-react';
+
+export default function AdminPage() {
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [isResetting, setIsResetting] = useState(false);
+  const [resetEmail, setResetEmail] = useState('');
+  const [resetSent, setResetSent] = useState(false);
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [loginError, setLoginError] = useState('');
+
+  const [registrations, setRegistrations] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [selectedReg, setSelectedReg] = useState<any>(null);
+  const [comment, setComment] = useState('');
+  const [searchTerm, setSearchTerm] = useState('');
+  const [formStatus, setFormStatus] = useState('open');
+  const [candidatePicture, setCandidatePicture] = useState('');
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleLogin = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (username === 'newproject' && password === '1920304008Za@') {
+      setIsAuthenticated(true);
+      setLoginError('');
+    } else {
+      setLoginError('Invalid credentials. Please try again.');
+    }
+  };
+
+  const handleReset = (e: React.FormEvent) => {
+    e.preventDefault();
+    setResetSent(true);
+  };
+
+  const fetchRegistrations = async () => {
+    try {
+      const res = await fetch('/api/registrations');
+      const data = await res.json();
+      setRegistrations(data);
+      
+      const settingsRes = await fetch('/api/settings');
+      const settingsData = await settingsRes.json();
+      setFormStatus(settingsData.form_status);
+      setCandidatePicture(settingsData.candidate_picture);
+    } catch (error) {
+      console.error(error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (isAuthenticated) {
+      fetchRegistrations();
+    }
+  }, [isAuthenticated]);
+
+  const handleStatusUpdate = async (id: number, status: string) => {
+    try {
+      await fetch(`/api/registrations/${id}/status`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status, admin_comment: comment })
+      });
+      fetchRegistrations();
+      setSelectedReg(null);
+      setComment('');
+    } catch (error) {
+      console.error(error);
+      alert('Failed to update status');
+    }
+  };
+
+  const handleDownload = () => {
+    window.location.href = '/api/export';
+  };
+
+  const handlePictureUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onloadend = async () => {
+        const base64String = reader.result as string;
+        try {
+          await fetch('/api/settings', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ candidate_picture: base64String })
+          });
+          setCandidatePicture(base64String);
+        } catch (error) {
+          console.error('Failed to upload picture:', error);
+        }
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const toggleFormStatus = async () => {
+    const newStatus = formStatus === 'open' ? 'closed' : 'open';
+    try {
+      await fetch('/api/settings', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ form_status: newStatus })
+      });
+      setFormStatus(newStatus);
+    } catch (error) {
+      console.error('Failed to update form status', error);
+      alert('Failed to update form status');
+    }
+  };
+
+  if (!isAuthenticated) {
+    if (isResetting) {
+      return (
+        <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
+          <div className="bg-white p-8 rounded-2xl shadow-xl max-w-md w-full">
+            <h2 className="text-2xl font-bold text-center text-gray-900 mb-6">Reset Password</h2>
+            {resetSent ? (
+              <div className="text-center">
+                <p className="text-green-600 mb-6">If an account exists for {resetEmail}, a password reset link has been sent.</p>
+                <button 
+                  onClick={() => { setIsResetting(false); setResetSent(false); }} 
+                  className="text-blue-600 hover:underline font-medium"
+                >
+                  Back to Login
+                </button>
+              </div>
+            ) : (
+              <form onSubmit={handleReset} className="space-y-6">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Email Address</label>
+                  <input 
+                    type="email" 
+                    value={resetEmail}
+                    onChange={(e) => setResetEmail(e.target.value)}
+                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                    required
+                  />
+                </div>
+                <button 
+                  type="submit" 
+                  className="w-full bg-blue-600 text-white py-3 rounded-lg font-bold hover:bg-blue-700 transition-colors"
+                >
+                  Send Reset Link
+                </button>
+                <div className="text-center mt-4">
+                  <button 
+                    type="button" 
+                    onClick={() => setIsResetting(false)} 
+                    className="text-sm text-gray-500 hover:text-gray-700"
+                  >
+                    Back to Login
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+        </div>
+      );
+    }
+
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
+        <div className="bg-white p-8 rounded-2xl shadow-xl max-w-md w-full">
+          <div className="flex justify-center mb-6">
+            <div className="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center text-blue-600">
+              <Lock size={32} />
+            </div>
+          </div>
+          <h2 className="text-2xl font-bold text-center text-gray-900 mb-8">Admin Login</h2>
+          
+          <form onSubmit={handleLogin} className="space-y-6">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">Username</label>
+              <input 
+                type="text" 
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                required
+              />
+            </div>
+            <div>
+              <div className="flex justify-between items-center mb-2">
+                <label className="block text-sm font-medium text-gray-700">Password</label>
+                <button 
+                  type="button" 
+                  onClick={() => setIsResetting(true)} 
+                  className="text-sm text-blue-600 hover:underline"
+                >
+                  Forgot Password?
+                </button>
+              </div>
+              <input 
+                type="password" 
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                required
+              />
+            </div>
+            
+            {loginError && (
+              <div className="text-red-500 text-sm text-center bg-red-50 p-2 rounded-lg">
+                {loginError}
+              </div>
+            )}
+
+            <button 
+              type="submit"
+              className="w-full bg-blue-600 text-white py-3 rounded-lg font-bold hover:bg-blue-700 transition-colors"
+            >
+              Sign In
+            </button>
+          </form>
+        </div>
+      </div>
+    );
+  }
+
+  const filteredRegs = registrations.filter(r => {
+    const membershipId = `NP2027-${r.id.toString().padStart(5, '0')}`;
+    return (
+      r.full_name?.toLowerCase().includes(searchTerm.toLowerCase()) || 
+      r.nin?.includes(searchTerm) ||
+      r.phone_no?.includes(searchTerm) ||
+      membershipId.toLowerCase().includes(searchTerm.toLowerCase())
+    );
+  });
+
+  return (
+    <div className="min-h-screen bg-gray-50 p-8">
+      <div className="max-w-7xl mx-auto">
+        <div className="flex justify-between items-center mb-8">
+          <div>
+            <h1 className="text-3xl font-bold text-gray-900">Admin Dashboard</h1>
+            <p className="text-gray-500 mt-1">Manage project registrations</p>
+          </div>
+          <div className="flex items-center gap-4">
+            <div className="flex items-center gap-2 bg-white px-3 py-2 rounded-lg shadow-sm border border-gray-200">
+              <span className="text-sm font-medium text-gray-700 hidden sm:inline">Candidate Photo:</span>
+              {candidatePicture && (
+                <img src={candidatePicture} alt="Candidate" className="w-8 h-8 rounded-full object-cover border border-gray-200" />
+              )}
+              <input 
+                type="file" 
+                accept="image/*" 
+                className="hidden" 
+                ref={fileInputRef} 
+                onChange={handlePictureUpload} 
+              />
+              <button 
+                onClick={() => fileInputRef.current?.click()}
+                className="flex items-center gap-1 text-xs bg-blue-50 hover:bg-blue-100 text-blue-700 px-2 py-1.5 rounded font-medium transition-colors"
+                title="Upload Candidate Picture"
+              >
+                <Upload size={14} />
+                <span className="hidden sm:inline">Upload</span>
+              </button>
+            </div>
+            <button
+              onClick={toggleFormStatus}
+              className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium transition-colors shadow-sm ${
+                formStatus === 'open' 
+                  ? 'bg-red-100 text-red-700 hover:bg-red-200 border border-red-200' 
+                  : 'bg-green-100 text-green-700 hover:bg-green-200 border border-green-200'
+              }`}
+            >
+              {formStatus === 'open' ? 'Close Form' : 'Open Form'}
+            </button>
+            <button 
+              onClick={handleDownload}
+              className="flex items-center gap-2 bg-blue-600 text-white px-4 py-2 rounded-lg font-medium hover:bg-blue-700 transition-colors shadow-sm"
+            >
+              <Download size={20} />
+              Export to Excel
+            </button>
+          </div>
+        </div>
+
+        <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+          <div className="p-4 border-b border-gray-200 flex justify-between items-center bg-gray-50">
+            <div className="relative w-64">
+              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" size={18} />
+              <input 
+                type="text" 
+                placeholder="Search name, NIN, phone..." 
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              />
+            </div>
+            <div className="text-sm text-gray-500">
+              Total: {filteredRegs.length} records
+            </div>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="bg-gray-50 text-gray-600 text-sm uppercase tracking-wider border-b border-gray-200">
+                  <th className="p-4 font-medium">ID</th>
+                  <th className="p-4 font-medium">Membership ID</th>
+                  <th className="p-4 font-medium">Applicant Info</th>
+                  <th className="p-4 font-medium">Contact</th>
+                  <th className="p-4 font-medium">Location</th>
+                  <th className="p-4 font-medium">Status</th>
+                  <th className="p-4 font-medium text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-200">
+                {loading ? (
+                  <tr><td colSpan={7} className="p-8 text-center text-gray-500">Loading records...</td></tr>
+                ) : filteredRegs.length === 0 ? (
+                  <tr><td colSpan={7} className="p-8 text-center text-gray-500">No records found.</td></tr>
+                ) : (
+                  filteredRegs.map((reg) => (
+                    <tr key={reg.id} className="hover:bg-gray-50 transition-colors">
+                      <td className="p-4 text-gray-500">#{reg.id}</td>
+                      <td className="p-4">
+                        <span className="font-mono font-bold text-blue-700 bg-blue-50 px-2 py-1 rounded border border-blue-100">
+                          NP2027-{reg.id.toString().padStart(5, '0')}
+                        </span>
+                      </td>
+                      <td className="p-4">
+                        <div className="font-medium text-gray-900">{reg.full_name}</div>
+                        <div className="text-sm text-gray-500">NIN: {reg.nin}</div>
+                      </td>
+                      <td className="p-4">
+                        <div className="text-gray-900">{reg.phone_no}</div>
+                        <div className="text-sm text-gray-500">{reg.email || 'N/A'}</div>
+                      </td>
+                      <td className="p-4">
+                        <div className="text-gray-900">{reg.state}</div>
+                        <div className="text-sm text-gray-500">{reg.local_government}</div>
+                      </td>
+                      <td className="p-4">
+                        <span className={`px-3 py-1 inline-flex text-xs leading-5 font-semibold rounded-full 
+                          ${reg.status === 'approved' ? 'bg-green-100 text-green-800' : 
+                            reg.status === 'rejected' ? 'bg-red-100 text-red-800' : 
+                            'bg-yellow-100 text-yellow-800'}`}>
+                          {reg.status.toUpperCase()}
+                        </span>
+                      </td>
+                      <td className="p-4 text-right">
+                        <button 
+                          onClick={() => { setSelectedReg(reg); setComment(reg.admin_comment || ''); }}
+                          className="text-blue-600 hover:text-blue-900 bg-blue-50 p-2 rounded-lg inline-flex items-center gap-1"
+                        >
+                          <Eye size={18} /> Review
+                        </button>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      {/* Review Modal */}
+      {selectedReg && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
+          <div className="bg-white rounded-2xl shadow-xl max-w-3xl w-full max-h-[90vh] overflow-y-auto">
+            <div className="p-6 border-b border-gray-200 flex justify-between items-center sticky top-0 bg-white z-10">
+              <h2 className="text-2xl font-bold text-gray-900">Review Registration #{selectedReg.id}</h2>
+              <button onClick={() => setSelectedReg(null)} className="text-gray-400 hover:text-gray-600">
+                <X size={24} />
+              </button>
+            </div>
+            
+            <div className="p-6 grid grid-cols-1 md:grid-cols-3 gap-6">
+              <div className="md:col-span-2 space-y-4">
+                <div className="grid grid-cols-2 gap-4">
+                  <DetailItem label="Full Name" value={selectedReg.full_name} />
+                  <DetailItem label="NIN" value={selectedReg.nin} />
+                  <DetailItem label="Phone Number" value={selectedReg.phone_no} />
+                  <DetailItem label="Email" value={selectedReg.email} />
+                  <DetailItem label="Gender" value={selectedReg.gender} />
+                  <DetailItem label="Marital Status" value={selectedReg.marital_status} />
+                  <DetailItem label="Place of Birth" value={selectedReg.place_of_birth} />
+                  <DetailItem label="Occupation" value={selectedReg.occupation} />
+                  <DetailItem label="Religion" value={selectedReg.religion} />
+                  <DetailItem label="State" value={selectedReg.state} />
+                  <DetailItem label="Local Government" value={selectedReg.local_government} />
+                  <DetailItem label="Ward" value={selectedReg.ward} />
+                  <DetailItem label="Unit" value={selectedReg.unit} />
+                  <DetailItem label="INEC Voter NIN" value={selectedReg.inec_voter_nin} />
+                  <DetailItem label="APC Membership" value={selectedReg.apc_membership} />
+                  <DetailItem label="Membership ID" value={selectedReg.membership_id} />
+                  <DetailItem label="Agent Name" value={selectedReg.agent_name} />
+                </div>
+                <div className="mt-4">
+                  <DetailItem label="Address" value={selectedReg.address} />
+                </div>
+              </div>
+              
+              <div className="md:col-span-1">
+                <div className="mb-4">
+                  <label className="block text-sm font-medium text-gray-500 mb-2">Passport Photo</label>
+                  {selectedReg.passport_base64 ? (
+                    <img src={selectedReg.passport_base64} alt="Passport" className="w-full rounded-lg border border-gray-200 shadow-sm" />
+                  ) : (
+                    <div className="w-full aspect-[3/4] bg-gray-100 rounded-lg border-2 border-dashed border-gray-300 flex items-center justify-center text-gray-400">
+                      No Photo
+                    </div>
+                  )}
+                </div>
+                
+                <div className="mt-6 bg-gray-50 p-4 rounded-lg border border-gray-200">
+                  <h3 className="font-semibold text-gray-900 mb-3">Admin Decision</h3>
+                  <div className="mb-4">
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Comment (Optional)</label>
+                    <textarea 
+                      value={comment}
+                      onChange={(e) => setComment(e.target.value)}
+                      className="w-full border border-gray-300 rounded-md shadow-sm p-2 text-sm focus:ring-blue-500 focus:border-blue-500"
+                      rows={3}
+                      placeholder="Add official comment..."
+                    />
+                  </div>
+                  <div className="flex gap-2">
+                    <button 
+                      onClick={() => handleStatusUpdate(selectedReg.id, 'approved')}
+                      className="flex-1 bg-green-600 text-white py-2 rounded-md font-medium hover:bg-green-700 flex items-center justify-center gap-1"
+                    >
+                      <Check size={16} /> Approve
+                    </button>
+                    <button 
+                      onClick={() => handleStatusUpdate(selectedReg.id, 'rejected')}
+                      className="flex-1 bg-red-600 text-white py-2 rounded-md font-medium hover:bg-red-700 flex items-center justify-center gap-1"
+                    >
+                      <X size={16} /> Reject
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function DetailItem({ label, value }: { label: string, value: string }) {
+  return (
+    <div>
+      <span className="block text-xs font-medium text-gray-500 uppercase tracking-wider">{label}</span>
+      <span className="block text-sm text-gray-900 font-medium mt-1">{value || '-'}</span>
+    </div>
+  );
+}

@@ -1,0 +1,27 @@
+import { BrowserRouter, Routes, Route, Link } from 'react-router-dom';
+import FormPage from './pages/FormPage';
+import AdminPage from './pages/AdminPage';
+
+export default function App() {
+  return (
+    <BrowserRouter>
+      <div className="min-h-screen flex flex-col">
+        <nav className="bg-gray-900 text-white p-4 shadow-md no-print">
+          <div className="max-w-7xl mx-auto flex justify-between items-center">
+            <div className="font-bold text-xl tracking-wider">PROJECT REGISTRATION</div>
+            <div className="space-x-4">
+              <Link to="/" className="hover:text-blue-400 transition-colors">Form</Link>
+              <Link to="/admin" className="hover:text-blue-400 transition-colors">Admin Panel</Link>
+            </div>
+          </div>
+        </nav>
+        <main className="flex-1">
+          <Routes>
+            <Route path="/" element={<FormPage />} />
+            <Route path="/admin" element={<AdminPage />} />
+          </Routes>
+        </main>
+      </div>
+    </BrowserRouter>
+  );
+}
